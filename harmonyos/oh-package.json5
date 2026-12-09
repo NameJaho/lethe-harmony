@@ -1,0 +1,8 @@
+{
+  modelVersion: "5.0.0",
+  name: "lethe-push",
+  version: "0.1.0",
+  description: "Lethe Push for HarmonyOS NEXT",
+  dependencies: {},
+  devDependencies: {},
+}

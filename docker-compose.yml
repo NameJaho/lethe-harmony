@@ -1,0 +1,24 @@
+services:
+  lethe-push:
+    build: ./server
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${LETHE_PUSH_BIND_ADDRESS:-0.0.0.0}:${PORT:-8787}:8787"
+    environment:
+      CHANNEL_SECRET: "${CHANNEL_SECRET:-}"
+      HUAWEI_PUSH_ENABLED: "${HUAWEI_PUSH_ENABLED:-false}"
+      HUAWEI_PROJECT_ID: "${HUAWEI_PROJECT_ID:-}"
+      HUAWEI_NOTIFICATION_CATEGORY: "${HUAWEI_NOTIFICATION_CATEGORY:-MARKETING}"
+      HUAWEI_SERVICE_ACCOUNT_FILE: "${HUAWEI_SERVICE_ACCOUNT_FILE:-}"
+      HUAWEI_SERVICE_ACCOUNT_JSON: "${HUAWEI_SERVICE_ACCOUNT_JSON:-}"
+    volumes:
+      - lethe-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  lethe-data:

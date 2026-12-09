@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_description", "value": "接收 Lethe Push 消息" },
+    { "name": "entry_description", "value": "Lethe Push 收件箱" },
+    { "name": "entry_name", "value": "Lethe Push" }
+  ]
+}
