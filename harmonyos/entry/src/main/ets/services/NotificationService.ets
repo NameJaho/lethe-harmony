@@ -66,7 +66,7 @@ export class NotificationService {
         id: id,
         appMessageId: message.id,
         content: content,
-        notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
+        notificationSlotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
         wantAgent: agent,
       };
       if (message.expiresAt !== null) {

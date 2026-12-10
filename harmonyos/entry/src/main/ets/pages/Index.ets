@@ -15,9 +15,12 @@ struct Index {
   @State private deletingId: string = '';
   @State private draftText: string = '';
   @State private sending: boolean = false;
+  @State private bannerMessage: InboxMessage | null = null;
   private readonly scroller: Scroller = new Scroller();
   private unsubscribe?: () => void;
   private focusTimer: number = -1;
+  private bannerTimer: number = -1;
+  private lastSeenSeq: number = -1;
   private lastFocus: number = -1;
   private visible: boolean = true;
 
@@ -30,6 +33,10 @@ struct Index {
     if (this.focusTimer >= 0) {
       clearTimeout(this.focusTimer);
       this.focusTimer = -1;
+    }
+    if (this.bannerTimer >= 0) {
+      clearTimeout(this.bannerTimer);
+      this.bannerTimer = -1;
     }
     this.revealed = null;
   }
@@ -58,6 +65,9 @@ struct Index {
   build() {
     Column({ space: 12 }) {
       this.header()
+      if (this.bannerMessage !== null) {
+        this.incomingBanner(this.bannerMessage)
+      }
       if (!this.snapshot.ready) {
         Text('正在载入设置…').fontSize(14).fontColor($r('app.color.muted')).padding(20)
       } else if (!this.snapshot.settings.isBound() || this.settingsVisible) {
@@ -249,7 +259,72 @@ struct Index {
     .border({ width: 1, color: $r('app.color.border') })
   }
 
+  @Builder
+  private incomingBanner(message: InboxMessage) {
+    Row() {
+      Row({ space: 10 }) {
+        Column({ space: 3 }) {
+          Text('来自 ' + message.senderName)
+            .fontSize(12).fontWeight(FontWeight.Medium).fontColor($r('app.color.accent'))
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(message.locked ? '收到一条阅后即焚消息，点击解锁查看' : message.content)
+            .fontSize(14).fontColor($r('app.color.ink'))
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start).layoutWeight(1)
+        if (!message.burnAfterRead) {
+          Button('复制')
+            .height(32).fontSize(13)
+            .backgroundColor($r('app.color.pine')).fontColor(Color.White)
+            .onClick((): void => {
+              this.dismissBanner();
+              this.copyMessage(message.content, message);
+            })
+        }
+        Button('×')
+          .height(32).width(32).fontSize(16)
+          .backgroundColor($r('app.color.canvas')).fontColor($r('app.color.muted'))
+          .onClick((): void => { this.dismissBanner(); })
+      }
+      .width('100%').padding({ left: 14, right: 12, top: 10, bottom: 10 })
+      .backgroundColor($r('app.color.panel')).borderRadius(12)
+      .border({ width: 1.5, color: $r('app.color.pine') })
+    }
+    .width('100%').padding({ left: 16, right: 16 })
+  }
+
+  private showBanner(message: InboxMessage): void {
+    this.bannerMessage = message;
+    if (this.bannerTimer >= 0) {
+      clearTimeout(this.bannerTimer);
+    }
+    this.bannerTimer = setTimeout((): void => {
+      this.bannerTimer = -1;
+      this.bannerMessage = null;
+    }, 8000);
+  }
+
+  private dismissBanner(): void {
+    if (this.bannerTimer >= 0) {
+      clearTimeout(this.bannerTimer);
+      this.bannerTimer = -1;
+    }
+    this.bannerMessage = null;
+  }
+
   private updateState(state: InboxState): void {
+    const newest = state.messages.length > 0 ? state.messages[0] : null;
+    if (newest !== null) {
+      if (this.lastSeenSeq >= 0 && newest.seq > this.lastSeenSeq && this.visible &&
+        newest.senderDeviceId !== state.settings.deviceId) {
+        this.showBanner(newest);
+      }
+      if (newest.seq > this.lastSeenSeq) {
+        this.lastSeenSeq = newest.seq;
+      }
+    } else if (state.ready && this.lastSeenSeq < 0) {
+      this.lastSeenSeq = 0;
+    }
     this.snapshot = state;
     if (!state.highlightId || state.highlightVersion === this.lastFocus) {
       return;
