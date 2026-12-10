@@ -402,7 +402,9 @@ final class PushAppModel: ObservableObject {
 
     private func requestNotificationPermissionIfBundled() {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
     }
 
     private func postNotificationIfNeeded(for message: PushMessage) {
