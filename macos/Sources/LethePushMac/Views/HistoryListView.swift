@@ -9,24 +9,31 @@ private enum MessageListTab: String, CaseIterable, Identifiable {
 struct HistoryListView: View {
     @ObservedObject var model: PushAppModel
     @State private var tab: MessageListTab = .inbox
+    @State private var copiedID = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Picker("", selection: $tab) {
-                    Text(model.unreadInboxCount > 0 ? "收件箱 (\(model.unreadInboxCount))" : "收件箱")
-                        .tag(MessageListTab.inbox)
-                    Text("已发送").tag(MessageListTab.sent)
+                HStack(spacing: 4) {
+                    tabButton(.inbox, title: "收件箱", badge: model.unreadInboxCount)
+                    tabButton(.sent, title: "已发送", badge: 0)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                .padding(3)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
+
+                Spacer()
 
                 Button {
                     Task { await model.refreshAll() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 28, height: 28)
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help("刷新消息")
                 .accessibilityLabel("刷新消息")
                 .disabled(!model.hasSettings)
@@ -40,178 +47,281 @@ struct HistoryListView: View {
                 sentSection
             }
         }
-        .lethePanel()
+        .lethePanel(padding: 12)
         .onChange(of: model.unreadInboxCount) { oldCount, newCount in
             if newCount > oldCount { tab = .inbox }
         }
     }
 
+    private func tabButton(_ target: MessageListTab, title: String, badge: Int) -> some View {
+        let active = tab == target
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { tab = target }
+        } label: {
+            HStack(spacing: 5) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Theme.pine, in: Capsule())
+                }
+            }
+            .foregroundStyle(active ? Theme.ink : Theme.muted)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(active ? Theme.panel : Color.clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .shadow(color: active ? Theme.shadow : .clear, radius: 3, y: 1)
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder
     private var inboxSection: some View {
         if model.inbox.isEmpty {
-            Text("还没有收到来自手机或网页的消息")
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+            emptyState(icon: "tray", title: "还没有收到消息", subtitle: "从手机或网页端发送后，这里会实时同步")
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 9) {
+                LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(model.inbox) { message in
                         inboxRow(message)
-                        if message.id != model.inbox.last?.id { Divider() }
                     }
                 }
+                .padding(.vertical, 1)
             }
-            .frame(maxHeight: 210)
+            .frame(height: 230)
         }
     }
 
     @ViewBuilder
     private var sentSection: some View {
         if model.history.isEmpty {
-            Text("还没有发送记录")
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+            emptyState(icon: "paperplane", title: "还没有发送记录", subtitle: "在上方输入内容或点「剪贴板」即可发送到手机")
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 9) {
+                LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(model.history) { message in
                         sentRow(message)
-                        if message.id != model.history.last?.id { Divider() }
                     }
                 }
+                .padding(.vertical, 1)
             }
-            .frame(maxHeight: 210)
+            .frame(height: 230)
         }
+    }
+
+    private func emptyState(icon: String, title: String, subtitle: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 40, height: 40)
+                .background(Theme.softPine, in: Circle())
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+            Text(subtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 150)
     }
 
     private func revealedBurnCard(_ message: PushMessage) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(message.title ?? "阅后即焚").font(.subheadline.weight(.semibold))
+            Text(message.title ?? "阅后即焚").font(.system(size: 13.5, weight: .semibold))
             Text("内容已从服务器清除，关闭后无法再次打开。")
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .foregroundStyle(Theme.amber)
             ScrollView {
                 Text(message.content)
-                    .font(.subheadline)
+                    .font(.system(size: 13))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
             .frame(maxHeight: 130)
-            .padding(8)
-            .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 8))
+            .padding(9)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             HStack(spacing: 8) {
-                Button("复制内容") { model.copy(message.content) }
-                    .buttonStyle(.bordered)
+                Button("复制内容") { copyWithFeedback(message.content, id: message.id) }
+                    .buttonStyle(SecondaryPillButtonStyle())
                 if let url = message.firstLink {
                     Button("打开链接") { model.openLink(url) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SecondaryPillButtonStyle())
                 }
                 Spacer()
                 Button("完成") { model.clearRevealedBurn() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.pine)
+                    .buttonStyle(PrimaryPillButtonStyle())
             }
-            .font(.caption)
         }
     }
 
     private func inboxRow(_ message: PushMessage) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
+                Circle()
+                    .fill(message.burnAfterRead ? Theme.amber : Theme.pineLight)
+                    .frame(width: 6, height: 6)
                 Text(message.senderName ?? "其他设备")
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.accent)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Theme.softPine, in: Capsule())
                     .lineLimit(1)
                 if let date = protocolDate(message.createdAt) {
                     Text(date.formatted(.dateTime.month().day().hour().minute()))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.muted)
                 }
-                if message.burnAfterRead {
-                    Text(message.locked ? "阅后即焚" : "已焚毁")
-                        .foregroundStyle(Theme.amber)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Theme.softAmber, in: Capsule())
-                } else if message.readAt == nil {
-                    Text("未读")
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Theme.pine, in: Capsule())
-                }
                 Spacer()
-                if message.locked {
-                    Button("解锁") { Task { await model.unlock(message) } }
-                        .foregroundStyle(Theme.amber)
-                } else if message.allowsContentActions {
-                    Button {
-                        model.copy(message.content)
-                        Task { await model.markRead(message) }
-                    } label: { Image(systemName: "doc.on.doc") }
-                        .help("复制").accessibilityLabel("复制")
-                    if let url = message.firstLink {
-                        Button {
-                            model.openLink(url)
-                            Task { await model.markRead(message) }
-                        } label: { Image(systemName: "safari") }
-                            .help("打开链接").accessibilityLabel("打开链接")
-                    }
-                    if message.readAt == nil {
-                        Button { Task { await model.markRead(message) } } label: { Image(systemName: "checkmark") }
-                            .help("标为已读").accessibilityLabel("标为已读")
-                    }
+                if message.burnAfterRead {
+                    pill(message.locked ? "阅后即焚" : "已焚毁", fg: Theme.amber, bg: Theme.softAmber)
+                } else if message.readAt == nil {
+                    pill("未读", fg: .white, bg: Theme.pine)
                 }
-                Button { Task { await model.delete(message) } } label: { Image(systemName: "trash") }
-                    .help("删除").accessibilityLabel("删除")
-                    .foregroundStyle(Theme.danger)
             }
-            .font(.caption)
-            .buttonStyle(.borderless)
-            if let title = message.title { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+
+            if let title = message.title {
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            }
+
             if message.burnAfterRead {
-                Text(message.locked ? "点击右上角「解锁」查看一次" : "内容已清除")
-                    .font(.subheadline)
+                Text(message.locked ? "点击下方「解锁」查看一次" : "内容已清除")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.amber)
             } else {
-                Text(message.content).font(.subheadline).lineLimit(4).textSelection(.enabled)
+                Text(message.content)
+                    .font(.system(size: 13))
+                    .lineLimit(4)
+                    .textSelection(.enabled)
+            }
+
+            HStack(spacing: 6) {
+                if message.locked {
+                    smallAction("解锁查看", fg: Theme.amber, bg: Theme.softAmber) {
+                        Task { await model.unlock(message) }
+                    }
+                } else if message.allowsContentActions {
+                    let isCopied = copiedID == message.id
+                    smallAction(isCopied ? "✓ 已复制" : "复制", fg: .white, bg: Theme.pine) {
+                        copyWithFeedback(message.content, id: message.id)
+                        Task { await model.markRead(message) }
+                    }
+                    if let url = message.firstLink {
+                        smallAction("打开链接", fg: Theme.accent, bg: Theme.softPine) {
+                            model.openLink(url)
+                            Task { await model.markRead(message) }
+                        }
+                    }
+                    if message.readAt == nil {
+                        smallAction("标为已读", fg: Theme.muted, bg: Theme.panel) {
+                            Task { await model.markRead(message) }
+                        }
+                    }
+                }
+                Spacer()
+                Button { Task { await model.delete(message) } } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.danger.opacity(0.85))
+                        .padding(5)
+                }
+                .buttonStyle(.plain)
+                .help("删除")
             }
         }
+        .padding(10)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(message.readAt == nil && !message.burnAfterRead ? Theme.pineLight.opacity(0.45) : Theme.border, lineWidth: 1)
+        )
     }
 
     private func sentRow(_ message: PushMessage) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 if let date = protocolDate(message.createdAt) {
                     Text(date.formatted(.dateTime.month().day().hour().minute()))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.muted)
                 }
-                Text(message.status.label)
-                    .foregroundStyle(message.status == .burned ? Theme.amber : Theme.accent)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(message.status == .burned ? Theme.softAmber : Theme.softPine, in: Capsule())
+                pill(message.status.label,
+                     fg: message.status == .burned ? Theme.amber : Theme.accent,
+                     bg: message.status == .burned ? Theme.softAmber : Theme.softPine)
                 Spacer()
-                Button { model.copy(message.content) } label: { Image(systemName: "doc.on.doc") }
-                    .help("复制").accessibilityLabel("复制")
-                    .disabled(!message.allowsContentActions)
-                Button { Task { await model.resend(message) } } label: { Image(systemName: "arrow.clockwise") }
-                    .help("重新发送").accessibilityLabel("重新发送")
-                    .disabled(!message.allowsContentActions || model.sending)
-                Button { Task { await model.delete(message) } } label: { Image(systemName: "trash") }
-                    .help("删除").accessibilityLabel("删除")
-                    .foregroundStyle(Theme.danger)
             }
-            .font(.caption)
-            .buttonStyle(.borderless)
-            if let title = message.title { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+
+            if let title = message.title {
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            }
+
             if message.burnAfterRead {
                 Text(message.burnedAt == nil ? "阅后即焚 · 等待接收方解锁" : "内容已清除")
-                    .font(.subheadline)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.amber)
             } else {
-                Text(message.content).font(.subheadline).lineLimit(3).textSelection(.enabled)
+                Text(message.content)
+                    .font(.system(size: 13))
+                    .lineLimit(3)
+                    .textSelection(.enabled)
+            }
+
+            HStack(spacing: 6) {
+                if message.allowsContentActions {
+                    let isCopied = copiedID == message.id
+                    smallAction(isCopied ? "✓ 已复制" : "复制", fg: Theme.accent, bg: Theme.softPine) {
+                        copyWithFeedback(message.content, id: message.id)
+                    }
+                    smallAction("重发", fg: Theme.muted, bg: Theme.panel) {
+                        Task { await model.resend(message) }
+                    }
+                }
+                Spacer()
+                Button { Task { await model.delete(message) } } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.danger.opacity(0.85))
+                        .padding(5)
+                }
+                .buttonStyle(.plain)
+                .help("删除")
+            }
+        }
+        .padding(10)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
+    }
+
+    private func pill(_ text: String, fg: Color, bg: Color) -> some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(fg)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(bg, in: Capsule())
+    }
+
+    private func smallAction(_ title: String, fg: Color, bg: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(fg)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(bg, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func copyWithFeedback(_ content: String, id: String) {
+        if model.copy(content) {
+            copiedID = id
+            Task {
+                try? await Task.sleep(for: .milliseconds(1400))
+                if copiedID == id { copiedID = "" }
             }
         }
     }

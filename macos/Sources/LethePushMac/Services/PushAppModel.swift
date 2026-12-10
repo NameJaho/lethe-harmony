@@ -37,6 +37,7 @@ final class PushAppModel: ObservableObject {
     private let store: SettingsStore
     private let socket = WebSocketClient()
     private lazy var hotKey = HotKeyManager { [weak self] in self?.toggleMenuBar() }
+    private var pollTask: Task<Void, Never>?
     private var endpoint: PushEndpoint?
     private var generation = 0
     private var historyRequest = 0
@@ -60,6 +61,8 @@ final class PushAppModel: ObservableObject {
     }
 
     func stop() {
+        pollTask?.cancel()
+        pollTask = nil
         socket.stop()
         hotKey.stop()
     }
@@ -257,6 +260,8 @@ final class PushAppModel: ObservableObject {
     }
 
     private func connect() {
+        pollTask?.cancel()
+        pollTask = nil
         socket.stop()
         generation += 1
         let current = generation
@@ -285,6 +290,15 @@ final class PushAppModel: ObservableObject {
             try? await client.register()
             guard current == generation else { return }
             await refreshAll()
+        }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, let self, self.generation == current else { break }
+                if self.connection != .online {
+                    await self.refreshAll()
+                }
+            }
         }
     }
 
@@ -424,6 +438,7 @@ final class PushAppModel: ObservableObject {
     }
 
     private func toggleMenuBar() {
+        NSApp.activate(ignoringOtherApps: true)
         for window in NSApp.windows where NSStringFromClass(type(of: window)).hasSuffix("NSStatusBarWindow") {
             if let button = statusButton(in: window.contentView) {
                 button.performClick(button)

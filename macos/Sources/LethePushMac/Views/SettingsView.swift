@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject private var model: PushAppModel
+    private let onSaved: () -> Void
     @State private var serverURL: String
     @State private var secret: String
     @State private var name: String
@@ -10,8 +11,9 @@ struct SettingsView: View {
     @State private var copiedCode = ""
     @State private var connectionNotice: Notice?
 
-    init(model: PushAppModel) {
+    init(model: PushAppModel, onSaved: @escaping () -> Void = {}) {
         self.model = model
+        self.onSaved = onSaved
         _serverURL = State(initialValue: model.settings.serverURL)
         _secret = State(initialValue: model.settings.secret)
         _name = State(initialValue: model.settings.name)
@@ -19,70 +21,88 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 11) {
                 serverSection
                 pairingSection
                 devicesSection
                 shortcutSection
-                Button("退出 Lethe Push") { NSApp.terminate(nil) }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(Theme.muted)
             }
+            .padding(.vertical, 1)
         }
         .scrollIndicators(.automatic)
-        .frame(maxHeight: 546)
+        .frame(height: 440)
         .onAppear { model.refreshLoginStatus() }
     }
 
     private var serverSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("服务器").font(.headline)
-            TextField("服务器地址", text: $serverURL, prompt: Text("http://192.168.1.10:8787"))
-                .accessibilityLabel("服务器地址")
-            SecureField("Channel Secret", text: $secret)
-            TextField("设备名称", text: $name)
-            HStack {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("服务器连接").font(.system(size: 13.5, weight: .bold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("服务器地址").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.muted)
+                TextField("https://你的域名/push", text: $serverURL)
+                    .letheField()
+                    .accessibilityLabel("服务器地址")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Channel Secret").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.muted)
+                SecureField("粘贴服务端密钥", text: $secret)
+                    .letheField()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("本机设备名称").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.muted)
+                TextField("我的 Mac", text: $name)
+                    .letheField()
+            }
+            HStack(spacing: 8) {
                 Button("保存并连接", action: save)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.pine)
-                Button(testing ? "测试中" : "测试连接", action: test)
+                    .buttonStyle(PrimaryPillButtonStyle())
+                Button(testing ? "测试中…" : "测试连接", action: test)
+                    .buttonStyle(SecondaryPillButtonStyle())
                     .disabled(testing)
             }
+            .padding(.top, 2)
             if let connectionNotice { NoticeView(notice: connectionNotice) }
         }
         .lethePanel()
     }
 
     private var pairingSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("配对手机").font(.headline)
+                Text("手机快速配对").font(.system(size: 13.5, weight: .bold))
                 Spacer()
-                Button(model.pairingInProgress ? "生成中" : "生成 6 位配对码") {
+                Button(model.pairingInProgress ? "生成中…" : "生成配对码") {
                     Task { await model.createPairing() }
                 }
+                .buttonStyle(SecondaryPillButtonStyle())
                 .disabled(!model.hasSettings || model.pairingInProgress)
             }
             if let pairing = model.pairing {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = max(0, Int(ceil((protocolDate(pairing.expiresAt) ?? context.date).timeIntervalSince(context.date))))
-                    HStack {
-                        Text(pairing.code)
-                            .font(.system(size: 28, weight: .bold, design: .monospaced))
-                            .tracking(3)
-                            .foregroundStyle(seconds > 0 ? Theme.accent : Theme.muted)
-                            .textSelection(.enabled)
-                        Spacer()
-                        Button(copiedCode == pairing.code ? "已复制" : "复制") {
-                            if model.copy(pairing.code) { copiedCode = pairing.code }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(pairing.code)
+                                .font(.system(size: 26, weight: .bold, design: .monospaced))
+                                .tracking(4)
+                                .foregroundStyle(seconds > 0 ? Theme.accent : Theme.muted)
+                                .textSelection(.enabled)
+                            Spacer()
+                            Button(copiedCode == pairing.code ? "✓ 已复制" : "复制") {
+                                if model.copy(pairing.code) { copiedCode = pairing.code }
+                            }
+                            .buttonStyle(PrimaryPillButtonStyle())
+                            .disabled(seconds == 0)
                         }
-                        .disabled(seconds == 0)
+                        Text(seconds > 0 ? "在鸿蒙 App 输入同一服务器地址和配对码 · 剩余 \(seconds / 60) 分 \(seconds % 60) 秒"
+                             : "配对码已过期，请重新生成。")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(seconds > 0 ? "在手机输入同一服务器地址和配对码 · 剩余 \(seconds / 60) 分 \(seconds % 60) 秒"
-                         : "配对码已过期，请重新生成。")
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
                 }
             }
             if let notice = model.pairingNotice { NoticeView(notice: notice) }
@@ -91,31 +111,44 @@ struct SettingsView: View {
     }
 
     private var devicesSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("设备").font(.headline)
-            ForEach(model.devices) { device in
-                HStack {
-                    Circle().fill(device.online ? Theme.accent : Theme.muted).frame(width: 6, height: 6)
-                    Text(device.name).lineLimit(1)
-                    Spacer()
-                    Text("\(device.platform.label) · \(device.online ? "在线" : "离线")")
-                        .foregroundStyle(Theme.muted)
-                }
-                .font(.caption)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("已注册设备").font(.system(size: 13.5, weight: .bold))
+                Spacer()
+                Text("\(model.devices.filter(\.online).count) 台在线")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.accent)
             }
             if model.devices.isEmpty {
-                Text("连接后显示已注册的设备。").font(.caption).foregroundStyle(Theme.muted)
+                Text("连接服务器后显示已注册的手机与电脑。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                ForEach(model.devices) { device in
+                    HStack(spacing: 8) {
+                        Circle().fill(device.online ? Theme.pineLight : Theme.muted).frame(width: 6.5, height: 6.5)
+                        Text(device.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                        Spacer()
+                        Text("\(device.platform.label) · \(device.online ? "在线" : "离线")")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(device.online ? Theme.accent : Theme.muted)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
             }
         }
         .lethePanel()
     }
 
     private var shortcutSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("全局快捷键", isOn: Binding(
+        VStack(alignment: .leading, spacing: 9) {
+            Toggle("全局快捷键唤起", isOn: Binding(
                 get: { model.settings.hotKeyEnabled },
                 set: { model.setHotKey(enabled: $0, shortcut: model.settings.hotKey) }
             ))
+            .font(.system(size: 13, weight: .medium))
             if model.settings.hotKeyEnabled {
                 Picker("快捷键", selection: Binding(
                     get: { model.settings.hotKey },
@@ -123,10 +156,12 @@ struct SettingsView: View {
                 )) {
                     ForEach(HotKeyShortcut.allCases) { key in Text(key.label).tag(key) }
                 }
+                .font(.system(size: 12.5))
             }
             if let notice = model.hotKeyNotice { NoticeView(notice: notice) }
             Divider()
-            Toggle("开机启动", isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
+            Toggle("登录 macOS 时自动启动", isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
+                .font(.system(size: 13, weight: .medium))
             if let notice = model.loginNotice { NoticeView(notice: notice) }
         }
         .lethePanel()
@@ -135,7 +170,8 @@ struct SettingsView: View {
     private func save() {
         do {
             try model.save(serverURL: serverURL, secret: secret, name: name)
-            connectionNotice = Notice(text: "已保存服务器设置")
+            connectionNotice = Notice(text: "已保存并连接")
+            onSaved()
         } catch {
             connectionNotice = Notice(text: error.localizedDescription, isError: true)
         }
