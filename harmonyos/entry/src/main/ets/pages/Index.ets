@@ -69,11 +69,11 @@ struct Index {
         this.incomingBanner(this.bannerMessage)
       }
       if (!this.snapshot.ready) {
-        Text('正在载入设置…').fontSize(14).fontColor($r('app.color.muted')).padding(20)
-      } else if (!this.snapshot.settings.isBound() || this.settingsVisible) {
+        Text('正在载入…').fontSize(14).fontColor($r('app.color.muted')).padding(20)
+      } else if (this.settingsVisible) {
         SettingsPage({
           snapshot: this.snapshot,
-          onFinished: (): void => { this.settingsVisible = false; this.toast('手机已绑定'); },
+          onFinished: (): void => { this.settingsVisible = false; this.toast('配置已保存并连接'); },
         })
       } else if (this.revealed !== null) {
         this.revealCard()
@@ -88,72 +88,107 @@ struct Index {
   @Builder
   private header() {
     Row({ space: 10 }) {
-      Image($r('app.media.app_icon')).width(42).height(42).objectFit(ImageFit.Contain)
-      Column({ space: 4 }) {
-        Text('Lethe Push').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-        Text(this.snapshot.connection)
-          .fontSize(12).fontWeight(FontWeight.Medium)
+      Image($r('app.media.app_icon')).width(38).height(38).objectFit(ImageFit.Contain)
+      Column({ space: 3 }) {
+        Text('Lethe Push').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+        Text(this.snapshot.settings.isBound() ? this.snapshot.connection : '未配置')
+          .fontSize(11).fontWeight(FontWeight.Medium)
           .fontColor(this.snapshot.connection === ConnectionState.Online ? $r('app.color.accent') : $r('app.color.muted'))
           .backgroundColor(this.snapshot.connection === ConnectionState.Online ? $r('app.color.pine_soft') :
             $r('app.color.panel'))
-          .padding({ left: 9, right: 9, top: 3, bottom: 3 }).borderRadius(12)
-      }
-      .alignItems(HorizontalAlign.Start).layoutWeight(1)
-      if (this.snapshot.settings.isBound()) {
-        Button(this.settingsVisible ? '收件箱' : '设置')
-          .backgroundColor($r('app.color.pine_soft')).fontColor($r('app.color.accent'))
-          .height(36)
+          .padding({ left: 8, right: 8, top: 2, bottom: 2 }).borderRadius(10)
           .onClick((): void => {
             this.revealed = null;
-            this.settingsVisible = !this.settingsVisible;
+            this.settingsVisible = true;
           })
       }
+      .alignItems(HorizontalAlign.Start).layoutWeight(1)
+      Button(this.settingsVisible ? '返回' : '配置')
+        .backgroundColor(this.settingsVisible ? $r('app.color.panel') : $r('app.color.pine_soft'))
+        .fontColor(this.settingsVisible ? $r('app.color.ink') : $r('app.color.accent'))
+        .border({ width: this.settingsVisible ? 1 : 0, color: $r('app.color.border') })
+        .height(34).fontSize(14)
+        .onClick((): void => {
+          this.revealed = null;
+          this.settingsVisible = !this.settingsVisible;
+        })
     }
     .width('100%').padding({ left: 16, right: 16, top: 14 })
   }
 
   @Builder
   private inbox() {
-    Column({ space: 8 }) {
-      Row({ space: 8 }) {
-        TextInput({ text: this.draftText, placeholder: '发送文本或链接到电脑…' })
-          .layoutWeight(1)
-          .height(40)
-          .backgroundColor($r('app.color.panel'))
+    Column({ space: 12 }) {
+      if (!this.snapshot.settings.isBound()) {
+        Row({ space: 10 }) {
+          Column({ space: 2 }) {
+            Text('尚未配置服务器').fontSize(14).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+            Text('请先在配置页填写服务器地址与密钥').fontSize(12).fontColor($r('app.color.muted'))
+          }
+          .alignItems(HorizontalAlign.Start).layoutWeight(1)
+          Button('去配置')
+            .height(34).fontSize(13)
+            .backgroundColor($r('app.color.pine')).fontColor(Color.White)
+            .onClick((): void => { this.settingsVisible = true; })
+        }
+        .width('100%').padding(14)
+        .backgroundColor($r('app.color.pine_soft')).borderRadius(14)
+        .border({ width: 1, color: $r('app.color.border') })
+      }
+      Column({ space: 10 }) {
+        TextArea({ text: this.draftText, placeholder: '输入内容或粘贴链接，一键发送到电脑…' })
+          .width('100%')
+          .constraintSize({ minHeight: 88, maxHeight: 160 })
+          .backgroundColor($r('app.color.canvas'))
           .fontColor($r('app.color.ink'))
           .placeholderColor($r('app.color.muted'))
-          .borderRadius(10)
+          .fontSize(15)
+          .borderRadius(12)
+          .padding(12)
           .onChange((value: string): void => { this.draftText = value; })
-          .onSubmit((): void => { this.sendToComputer(); })
-        Button(this.sending ? '发送中' : '发送')
-          .height(40)
-          .backgroundColor($r('app.color.pine'))
-          .fontColor(Color.White)
-          .enabled(!this.sending && this.draftText.trim().length > 0)
-          .onClick((): void => { this.sendToComputer(); })
+        Row() {
+          Text(this.snapshot.settings.isBound() ? '实时推送到已连接设备' : '配置后即可发送')
+            .fontSize(12).fontColor($r('app.color.muted')).layoutWeight(1)
+          Button(this.sending ? '发送中…' : '发送')
+            .height(36).padding({ left: 20, right: 20 }).fontSize(14).fontWeight(FontWeight.Medium)
+            .backgroundColor($r('app.color.pine'))
+            .fontColor(Color.White)
+            .borderRadius(10)
+            .enabled(!this.sending && this.draftText.trim().length > 0)
+            .onClick((): void => { this.sendToComputer(); })
+        }
+        .width('100%')
       }
-      .width('100%').padding({ left: 16, right: 16 })
+      .width('100%').padding(14)
+      .backgroundColor($r('app.color.panel')).borderRadius(16)
+      .border({ width: 1, color: $r('app.color.border') })
+
       Row() {
-        Text('收件箱').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).layoutWeight(1)
+        Text('收件箱').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink')).layoutWeight(1)
         if (this.snapshot.syncing) {
           Text('同步中…').fontSize(12).fontColor($r('app.color.muted'))
+        } else if (this.snapshot.messages.length > 0) {
+          Text(this.snapshot.messages.length.toString() + ' 条').fontSize(12).fontColor($r('app.color.muted'))
         }
       }
-      .width('100%').padding({ left: 16, right: 16 })
+      .width('100%').padding({ top: 2 })
       if (this.snapshot.syncError.length > 0) {
         Text(this.snapshot.syncError + ' 下拉可重试。').fontSize(13).fontColor($r('app.color.danger'))
-          .padding({ left: 16, right: 16 })
       }
       Refresh({ refreshing: this.refreshing }) {
         List({ scroller: this.scroller, space: 10 }) {
           if (this.snapshot.messages.length === 0) {
             ListItem() {
-              Column({ space: 8 }) {
-                Text('还没有消息').fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-                Text('从 Mac 或 Web 控制台发送消息，下拉可同步。').fontSize(13).fontColor($r('app.color.muted'))
+              Column({ space: 6 }) {
+                Text('还没有收到消息').fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                Text(this.snapshot.settings.isBound()
+                  ? '电脑端发送消息后，这里会实时弹出横幅提醒并支持一键复制。'
+                  : '完成右上角「配置」后即可接收电脑端消息。')
+                  .fontSize(13).fontColor($r('app.color.muted'))
               }
               .alignItems(HorizontalAlign.Start).padding(18).width('100%')
-              .backgroundColor($r('app.color.panel')).borderRadius(14)
+              .backgroundColor($r('app.color.panel')).borderRadius(16)
+              .border({ width: 1, color: $r('app.color.border') })
             }
           }
           ForEach(this.snapshot.messages, (message: InboxMessage) => {
@@ -161,13 +196,13 @@ struct Index {
           }, (message: InboxMessage): string => message.id + (message.burnedAt ?? '') + (message.readAt ?? ''))
         }
         .width('100%').height('100%')
-        .padding({ left: 16, right: 16, top: 4, bottom: 18 })
+        .padding({ top: 2, bottom: 18 })
         .scrollBar(BarState.Auto)
       }
       .layoutWeight(1).width('100%')
       .onRefreshing((): void => { this.refreshInbox(); })
     }
-    .alignItems(HorizontalAlign.Start).layoutWeight(1).width('100%')
+    .alignItems(HorizontalAlign.Start).layoutWeight(1).width('100%').padding({ left: 16, right: 16 })
   }
 
   @Builder
@@ -205,7 +240,7 @@ struct Index {
             .onClick((): void => { this.unlockMessage(message); })
         }
         if (!message.burnAfterRead) {
-          Button('复制').height(32).fontSize(13).backgroundColor($r('app.color.pine_soft')).fontColor($r('app.color.accent'))
+          Button('复制').height(34).fontSize(13).backgroundColor($r('app.color.pine')).fontColor(Color.White)
             .onClick((): void => { this.copyMessage(message.content, message); })
           if (firstLink(message.content).length > 0) {
             Button('打开链接').height(32).fontSize(13)
@@ -421,6 +456,11 @@ struct Index {
   }
 
   private async sendToComputer(): Promise<void> {
+    if (!this.snapshot.settings.isBound()) {
+      this.toast('请先配置服务器地址与密钥');
+      this.settingsVisible = true;
+      return;
+    }
     if (this.sending || this.draftText.trim().length === 0) {
       return;
     }

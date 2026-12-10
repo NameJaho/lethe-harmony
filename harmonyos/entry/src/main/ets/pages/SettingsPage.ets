@@ -50,7 +50,7 @@ export struct SettingsPage {
         .fontSize(21).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
       Text('服务器地址')
         .fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-      TextInput({ text: this.address, placeholder: 'http://192.168.1.10:8787' })
+      TextInput({ text: this.address, placeholder: 'https://你的域名/push' })
         .type(InputType.URL)
         .onChange((value: string): void => { this.address = value; })
         .accessibilityText('服务器地址')
