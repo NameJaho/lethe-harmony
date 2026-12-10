@@ -1,15 +1,21 @@
 {
   "color": [
-    { "name": "canvas", "value": "#141815" },
-    { "name": "panel", "value": "#1D231F" },
-    { "name": "pine", "value": "#176F54" },
-    { "name": "accent", "value": "#9BD7BF" },
-    { "name": "pine_soft", "value": "#233F35" },
-    { "name": "ink", "value": "#EDF3ED" },
-    { "name": "muted", "value": "#AAB6AB" },
-    { "name": "border", "value": "#3A463C" },
+    { "name": "canvas", "value": "#101512" },
+    { "name": "canvas_glow", "value": "#193329" },
+    { "name": "panel", "value": "#1A221D" },
+    { "name": "field", "value": "#131916" },
+    { "name": "pine", "value": "#1D8061" },
+    { "name": "pine_light", "value": "#2AA07B" },
+    { "name": "pine_deep", "value": "#135D46" },
+    { "name": "accent", "value": "#8CD6BA" },
+    { "name": "pine_soft", "value": "#1F3930" },
+    { "name": "ink", "value": "#EDF4EE" },
+    { "name": "muted", "value": "#99A89D" },
+    { "name": "border", "value": "#2A362E" },
+    { "name": "shadow_color", "value": "#55000000" },
+    { "name": "pine_shadow", "value": "#501D8061" },
     { "name": "amber", "value": "#F4C47A" },
     { "name": "amber_soft", "value": "#3C2E19" },
-    { "name": "danger", "value": "#F0A5A5" }
+    { "name": "danger", "value": "#F09595" }
   ]
 }
