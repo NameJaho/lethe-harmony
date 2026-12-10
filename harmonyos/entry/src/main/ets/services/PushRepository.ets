@@ -59,6 +59,7 @@ export class PushRepository {
   private pushChecking: boolean = false;
   private keepAliveChanging: boolean = false;
   private bindingChanging: boolean = false;
+  private pollTimer: number = -1;
 
   subscribe(listener: StateListener): () => void {
     this.listeners.add(listener);
@@ -85,6 +86,7 @@ export class PushRepository {
       return;
     }
     this.startSocket();
+    this.startPolling();
     const current = this.epoch;
     try {
       await this.client.register();
@@ -96,28 +98,45 @@ export class PushRepository {
     }
     this.refreshPushKit();
     this.sync(true);
-    if (this.settings.keepAlive && !this.background.active) {
+    if (!this.background.active) {
       this.setKeepAlive(true);
     }
   }
 
   pause(): void {
     this.foreground = false;
-    if (!this.background.active && this.client) {
-      this.socket.stop();
-      this.connection = ConnectionState.Paused;
-      this.emit();
-    }
   }
 
   dispose(): void {
-    this.pause();
+    this.foreground = false;
+    this.stopPolling();
     this.socket.stop();
     const context = this.context;
     if (context) {
       this.background.stop(context).catch((): void => {});
     }
     this.context = undefined;
+  }
+
+  private startPolling(): void {
+    if (this.pollTimer >= 0) {
+      return;
+    }
+    this.pollTimer = setInterval((): void => {
+      if (!this.client || this.bindingChanging) {
+        return;
+      }
+      if (this.connection !== ConnectionState.Online) {
+        this.sync(false);
+      }
+    }, 4000);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer >= 0) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = -1;
+    }
   }
 
   focus(id: string): void {
@@ -193,11 +212,13 @@ export class PushRepository {
       }
       this.emit();
       await this.requestNotifications();
-      if (this.foreground || this.background.active) {
-        this.startSocket();
-      }
+      this.startSocket();
+      this.startPolling();
       this.refreshPushKit();
       this.sync(true);
+      if (!this.background.active) {
+        this.setKeepAlive(true);
+      }
     } finally {
       this.bindingChanging = false;
     }

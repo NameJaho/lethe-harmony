@@ -303,11 +303,13 @@ let secret = "";
 let socket;
 let retry;
 let heartbeat;
+let pollTimer;
 let bannerTimer;
 let activeBannerMessage = null;
 let epoch = 0;
 let retryDelay = 1000;
 let inbox = new Map();
+let inboxLoaded = false;
 let revision = 0;
 
 function report(id, message = "", error = false) {
@@ -516,7 +518,7 @@ function remove(id) {
   renderInbox();
 }
 
-async function refresh() {
+async function refresh(notifyNew = false) {
   const previousEpoch = epoch;
   const previousRevision = revision;
   const query = new URLSearchParams({ deviceId: selectedId, includeBurned: "true", order: "desc" });
@@ -524,13 +526,28 @@ async function refresh() {
   if (previousEpoch !== epoch) return;
   if (previousRevision !== revision) {
     setTimeout(() => {
-      if (previousEpoch === epoch) refresh().catch((error) => report("inbox-result", error.message, true));
+      if (previousEpoch === epoch) refresh(notifyNew).catch((error) => report("inbox-result", error.message, true));
     }, 200);
     return;
   }
+  const previousIds = new Set(inbox.keys());
+  const newestIncoming = notifyNew && inboxLoaded
+    ? data.messages.find((m) => !previousIds.has(m.id) && m.senderDeviceId !== selectedId)
+    : null;
   inbox = new Map(data.messages.map((message) => [message.id, message]));
+  inboxLoaded = true;
   for (const message of data.messages) acknowledge(message);
   renderInbox();
+  if (newestIncoming) showBanner(newestIncoming);
+}
+
+function startPolling(current) {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (current !== epoch || !secret) return;
+    if (socket && socket.readyState === WebSocket.OPEN) return;
+    refresh(true).catch(() => {});
+  }, 3000);
 }
 
 function openSocket(current) {
@@ -570,7 +587,7 @@ function openSocket(current) {
   socket.addEventListener("close", () => {
     if (current !== epoch) return;
     clearInterval(heartbeat);
-    connection("idle", "正在重连");
+    connection("idle", "自动刷新中");
     retry = setTimeout(() => openSocket(current), retryDelay);
     retryDelay = Math.min(retryDelay * 2, 30_000);
   });
@@ -585,11 +602,13 @@ function enableControls(enabled) {
 async function connect(closeModalOnSuccess = false) {
   const current = ++epoch;
   clearInterval(heartbeat);
+  clearInterval(pollTimer);
   clearTimeout(retry);
   if (socket) socket.close();
   enableControls(false);
   secret = $("secret").value.trim();
   inbox.clear();
+  inboxLoaded = false;
   devices([]);
   renderInbox();
   $("pair-details").hidden = true;
@@ -602,6 +621,8 @@ async function connect(closeModalOnSuccess = false) {
     localStorage.setItem("lethe-secret", secret);
     enableControls(true);
     retryDelay = 1000;
+    refresh(false).catch(() => {});
+    startPolling(current);
     openSocket(current);
     report("connect-result", "连接成功");
     if (closeModalOnSuccess && $("settings-modal").open) {
@@ -622,12 +643,14 @@ async function connect(closeModalOnSuccess = false) {
 function disconnect() {
   epoch++;
   clearInterval(heartbeat);
+  clearInterval(pollTimer);
   clearTimeout(retry);
   if (socket) socket.close();
   localStorage.removeItem("lethe-secret");
   secret = "";
   $("secret").value = "";
   inbox.clear();
+  inboxLoaded = false;
   devices([]);
   enableControls(false);
   connection("idle", "未连接");

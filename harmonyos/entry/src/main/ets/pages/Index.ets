@@ -14,6 +14,7 @@ struct Index {
   @State private unlockingId: string = '';
   @State private deletingId: string = '';
   @State private copiedId: string = '';
+  @State private expandedId: string = '';
   @State private draftText: string = '';
   @State private inputFocused: boolean = false;
   @State private sending: boolean = false;
@@ -341,107 +342,114 @@ struct Index {
 
   @Builder
   private messageCard(message: InboxMessage) {
-    Row({ space: 0 }) {
-      // 左侧状态渐变装饰条
-      Column()
-        .width(4)
-        .height('100%')
-        .borderRadius(4)
-        .backgroundColor(message.burnAfterRead ? $r('app.color.amber') : $r('app.color.pine_light'))
-
-      Column({ space: 10 }) {
-        Row({ space: 8 }) {
-          Text(message.senderName)
-            .fontSize(12).fontWeight(FontWeight.Bold).fontColor($r('app.color.accent'))
-            .padding({ left: 9, right: 9, top: 3, bottom: 3 })
-            .backgroundColor($r('app.color.pine_soft')).borderRadius(999)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).constraintSize({ maxWidth: 140 })
-          Text(timeLabel(message.createdAt)).fontSize(12).fontColor($r('app.color.muted')).layoutWeight(1)
-          if (message.burnAfterRead) {
-            Text(message.locked ? '🔥 阅后即焚' : '已焚毁').fontSize(11.5).fontWeight(FontWeight.Medium)
-              .fontColor($r('app.color.amber'))
-              .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-              .backgroundColor($r('app.color.amber_soft')).borderRadius(999)
-          } else if (message.readAt !== null) {
-            Text('已读').fontSize(11.5).fontColor($r('app.color.muted'))
-          }
-        }
-        .width('100%')
-
-        if (message.title !== null) {
-          Text(message.title).fontSize(16.5).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
-        }
-
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Circle({ width: 7, height: 7 })
+          .fill(message.burnAfterRead ? $r('app.color.amber') : $r('app.color.pine_light'))
+        Text(message.senderName)
+          .fontSize(12).fontWeight(FontWeight.Bold).fontColor($r('app.color.accent'))
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).constraintSize({ maxWidth: 140 })
+        Text(timeLabel(message.createdAt)).fontSize(11.5).fontColor($r('app.color.muted')).layoutWeight(1)
         if (message.burnAfterRead) {
-          Text(message.locked ? '点击下方解锁按钮查看，仅可查看一次。' : '此消息的正文已销毁。')
-            .fontSize(14).fontColor($r('app.color.amber')).lineHeight(21)
-        } else {
-          Text(message.content)
-            .fontSize(15).fontColor($r('app.color.ink')).lineHeight(22)
-            .copyOption(CopyOptions.LocalDevice)
+          Text(message.locked ? '阅后即焚' : '已焚毁').fontSize(11).fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.amber'))
+            .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+            .backgroundColor($r('app.color.amber_soft')).borderRadius(999)
+        } else if (message.readAt !== null) {
+          Text('已读').fontSize(11).fontColor($r('app.color.muted'))
         }
-
-        Row({ space: 8 }) {
-          if (message.locked) {
-            Button(this.unlockingId === message.id ? '解锁中…' : '解锁查看')
-              .height(34).padding({ left: 14, right: 14 }).fontSize(13).fontWeight(FontWeight.Medium)
-              .backgroundColor($r('app.color.amber_soft')).fontColor($r('app.color.amber'))
-              .borderRadius(10)
-              .enabled(this.unlockingId.length === 0)
-              .onClick((): void => { this.unlockMessage(message); })
-          }
-          if (!message.burnAfterRead) {
-            Button(this.copiedId === message.id ? '✓ 已复制' : '复制')
-              .height(34).padding({ left: 16, right: 16 }).fontSize(13).fontWeight(FontWeight.Bold)
-              .fontColor(Color.White)
-              .backgroundColor(Color.Transparent)
-              .linearGradient({
-                angle: 135,
-                colors: [[$r('app.color.pine_light'), 0.0], [$r('app.color.pine'), 1.0]],
-              })
-              .borderRadius(10)
-              .scale({
-                x: this.copiedId === message.id ? 1.05 : 1.0,
-                y: this.copiedId === message.id ? 1.05 : 1.0,
-              })
-              .animation({ duration: 180, curve: Curve.FastOutSlowIn })
-              .onClick((): void => { this.copyMessage(message.content, message); })
-
-            if (firstLink(message.content).length > 0) {
-              Button('打开链接')
-                .height(34).padding({ left: 12, right: 12 }).fontSize(13).fontWeight(FontWeight.Medium)
-                .backgroundColor($r('app.color.pine_soft')).fontColor($r('app.color.accent'))
-                .borderRadius(10)
-                .onClick((): void => { this.openLink(firstLink(message.content), message); })
-            }
-            if (message.readAt === null) {
-              Button('已读')
-                .height(34).padding({ left: 11, right: 11 }).fontSize(12.5)
-                .backgroundColor($r('app.color.field')).fontColor($r('app.color.muted'))
-                .borderRadius(10)
-                .onClick((): void => { this.markRead(message); })
-            }
-          }
-          Blank()
-          Button('删除')
-            .height(34).padding({ left: 10, right: 10 }).fontSize(12.5)
-            .backgroundColor($r('app.color.field')).fontColor($r('app.color.danger'))
-            .borderRadius(10)
-            .enabled(this.deletingId.length === 0)
-            .onClick((): void => { this.deleteMessage(message); })
-        }
-        .width('100%')
       }
-      .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ left: 12, right: 14, top: 14, bottom: 14 })
+      .width('100%').alignItems(VerticalAlign.Center)
+
+      if (message.title !== null) {
+        Text(message.title)
+          .fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.ink'))
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+
+      if (message.burnAfterRead) {
+        Text(message.locked ? '点击下方解锁查看，仅可查看一次。' : '此消息的正文已销毁。')
+          .fontSize(13.5).fontColor($r('app.color.amber')).lineHeight(20)
+      } else {
+        Text(message.content)
+          .fontSize(14.5).fontColor($r('app.color.ink')).lineHeight(21)
+          .maxLines(this.expandedId === message.id ? 50 : 4)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .copyOption(CopyOptions.LocalDevice)
+          .onClick((): void => {
+            this.expandedId = this.expandedId === message.id ? '' : message.id;
+          })
+      }
+
+      Row({ space: 6 }) {
+        if (message.locked) {
+          Button(this.unlockingId === message.id ? '解锁中…' : '解锁查看')
+            .height(30).padding({ left: 12, right: 12 }).fontSize(12.5).fontWeight(FontWeight.Medium)
+            .backgroundColor($r('app.color.amber_soft')).fontColor($r('app.color.amber'))
+            .borderRadius(8)
+            .enabled(this.unlockingId.length === 0)
+            .onClick((): void => { this.unlockMessage(message); })
+        }
+        if (!message.burnAfterRead) {
+          Button(this.copiedId === message.id ? '✓ 已复制' : '复制')
+            .height(30).padding({ left: 14, right: 14 }).fontSize(12.5).fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+            .backgroundColor(Color.Transparent)
+            .linearGradient({
+              angle: 135,
+              colors: [[$r('app.color.pine_light'), 0.0], [$r('app.color.pine'), 1.0]],
+            })
+            .borderRadius(8)
+            .scale({
+              x: this.copiedId === message.id ? 1.05 : 1.0,
+              y: this.copiedId === message.id ? 1.05 : 1.0,
+            })
+            .animation({ duration: 160, curve: Curve.FastOutSlowIn })
+            .onClick((): void => { this.copyMessage(message.content, message); })
+
+          if (firstLink(message.content).length > 0) {
+            Button('打开链接')
+              .height(30).padding({ left: 11, right: 11 }).fontSize(12.5).fontWeight(FontWeight.Medium)
+              .backgroundColor($r('app.color.pine_soft')).fontColor($r('app.color.accent'))
+              .borderRadius(8)
+              .onClick((): void => { this.openLink(firstLink(message.content), message); })
+          }
+          if (message.readAt === null) {
+            Button('已读')
+              .height(30).padding({ left: 10, right: 10 }).fontSize(12)
+              .backgroundColor($r('app.color.field')).fontColor($r('app.color.muted'))
+              .borderRadius(8)
+              .onClick((): void => { this.markRead(message); })
+          }
+        }
+        Blank()
+        Button('删除')
+          .height(30).padding({ left: 9, right: 9 }).fontSize(12)
+          .backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
+          .borderRadius(8)
+          .enabled(this.deletingId.length === 0)
+          .onClick((): void => { this.deleteMessage(message); })
+      }
+      .width('100%')
     }
-    .width('100%')
-    .backgroundColor($r('app.color.panel')).borderRadius(18)
+    .width('100%').alignItems(HorizontalAlign.Start)
+    .padding({ left: 14, right: 14, top: 12, bottom: 11 })
+    .backgroundColor($r('app.color.panel')).borderRadius(15)
     .border({
-      width: this.snapshot.highlightId === message.id ? 2 : 1,
-      color: this.snapshot.highlightId === message.id ? $r('app.color.pine_light') : $r('app.color.border'),
+      width: {
+        left: 3.5,
+        top: this.snapshot.highlightId === message.id ? 1.5 : 1,
+        right: this.snapshot.highlightId === message.id ? 1.5 : 1,
+        bottom: this.snapshot.highlightId === message.id ? 1.5 : 1,
+      },
+      color: {
+        left: message.burnAfterRead ? $r('app.color.amber') : $r('app.color.pine_light'),
+        top: this.snapshot.highlightId === message.id ? $r('app.color.pine_light') : $r('app.color.border'),
+        right: this.snapshot.highlightId === message.id ? $r('app.color.pine_light') : $r('app.color.border'),
+        bottom: this.snapshot.highlightId === message.id ? $r('app.color.pine_light') : $r('app.color.border'),
+      },
     })
-    .shadow({ radius: 18, color: $r('app.color.shadow_color'), offsetX: 0, offsetY: 6 })
-    .clip(true)
+    .shadow({ radius: 12, color: $r('app.color.shadow_color'), offsetX: 0, offsetY: 4 })
   }
 
   @Builder
